@@ -46,8 +46,22 @@ async function fazerLogin(){
   const senha = document.getElementById('loginSenha').value;
   const lembrar = document.getElementById('loginLembrar').checked;
   const email = (usuario.includes('@') ? usuario : usuario.toLowerCase() + LOGIN_DOMINIO);
-  const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
-  if(error){ renderLogin(/invalid/i.test(error.message) ? 'Login ou senha incorretos.' : error.message); return; }
+  let data=null, error=null;
+  for(let tent=0; tent<3; tent++){
+    try{
+      const r = await sb.auth.signInWithPassword({ email, password: senha });
+      data=r.data; error=r.error;
+    }catch(e){ error={message:(e&&e.message)||'Failed to fetch'}; }
+    if(!error || !/fetch|network|load failed/i.test(error.message||'')) break;
+    await new Promise(res=>setTimeout(res, 800));
+  }
+  if(error){
+    const m=error.message||'';
+    const msg = /invalid/i.test(m) ? 'Login ou senha incorretos.'
+      : /fetch|network|load failed/i.test(m) ? 'Não foi possível conectar ao servidor. Verifique a internet, desative VPN/bloqueador de anúncios para este site e tente novamente (Ctrl+F5).'
+      : m;
+    renderLogin(msg); return;
+  }
   if(lembrar) gravarLoginSalvo(usuario, senha); else apagarLoginSalvo();
   sessaoAtual = data.session;
   await iniciarApp();
