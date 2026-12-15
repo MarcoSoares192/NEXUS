@@ -470,7 +470,7 @@ const TABLE_DEFS = {
       {key:'blAwb', label:'BL/AWB', type:'text', filtroVazio:true},
       {key:'transportadora', label:'Transportadora', type:'text'},
       {key:'fornecedor', label:'Fornecedor', type:'text'},
-      {key:'incoterm', label:'Incoterm', type:'select', options:INCOTERMS},
+      {key:'incoterm', label:'Incoterm', type:'select', options:INCOTERMS_EMBARQUE},
       {key:'origem', label:'Origem', type:'text'},
       {key:'destino', label:'Destino', type:'text'},
       {key:'etd', label:'ETD', type:'date', filtroVazio:true},
