@@ -83,3 +83,18 @@ insert into contas_bancarias (empresa_id, nome, moeda)
 -- ============================================================
 alter table processos add column valor_cambio numeric(14,2);
 alter table processos add column valor_moeda_sem_due boolean not null default false;
+
+-- Controle de Embarques (exportação)
+create table if not exists public.embarques (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid references public.empresas(id),
+  cliente_id uuid references public.clientes(id) on delete set null,
+  processo_id uuid references public.processos(id) on delete set null,
+  ref_cliente text, produto text, data_aprovacao date, modal text, cia text, bl_awb text,
+  transportadora text, fornecedor text, incoterm text, origem text, destino text, etd date, eta date,
+  nf_entrada text, nf_exportacao text, du text, arclla text, certificado_origem text, invoice_packing text,
+  aprovacao_docs text, ordem_compra text, pagamento_cliente text, pagamento_fornecedor text,
+  status_envio text, obs text, created_at timestamptz not null default now()
+);
+alter table public.embarques enable row level security;
+create policy embarques_authenticated_all on public.embarques for all to authenticated using (true) with check (true);

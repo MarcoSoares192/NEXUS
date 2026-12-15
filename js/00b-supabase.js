@@ -105,6 +105,32 @@ const TABLE_MAP = {
     toDb: (o) => ({ data: dOrNull(o.data), empresa_id: empresaIdDe(o.empresa), descricao:o.descricao, valor: nOrNull(o.valor), conta_bancaria_id: o.contaBancariaId || null }),
     fromDb: (r) => ({ id:r.id, data:r.data, empresa: empresaCodigoDe(r.empresa_id), descricao:r.descricao, valor:r.valor, contaBancariaId:r.conta_bancaria_id }),
   },
+  embarques: {
+    db: 'embarques', processoRefKey: 'processoNumero',
+    toDb: (o) => {
+      const proc = state.processos.find(x=>x.numero===o.processoNumero);
+      return {
+        empresa_id: empresaIdDe(o.empresa || 'NEXUS'), cliente_id: o.clienteId || (proc && proc.clienteId) || null,
+        ref_cliente:o.refCliente, produto:o.produto, data_aprovacao: dOrNull(o.dataAprovacao), modal: dOrNull(o.modal),
+        cia:o.cia, bl_awb:o.blAwb, transportadora:o.transportadora, fornecedor:o.fornecedor, incoterm: dOrNull(o.incoterm),
+        origem:o.origem, destino:o.destino, etd: dOrNull(o.etd), eta: dOrNull(o.eta),
+        nf_entrada:o.nfEntrada, nf_exportacao:o.nfExportacao, du:o.du, arclla: dOrNull(o.arclla),
+        certificado_origem: dOrNull(o.certificadoOrigem), invoice_packing: dOrNull(o.invoicePacking),
+        aprovacao_docs: dOrNull(o.aprovacaoDocs), ordem_compra: dOrNull(o.ordemCompra),
+        pagamento_cliente: dOrNull(o.pagamentoCliente), pagamento_fornecedor: dOrNull(o.pagamentoFornecedor),
+        status_envio: dOrNull(o.statusEnvio), obs:o.obs,
+      };
+    },
+    fromDb: (r) => ({
+      id:r.id, empresa: empresaCodigoDe(r.empresa_id), clienteId:r.cliente_id, processoNumero: processoNumeroDe(r.processo_id),
+      refCliente:r.ref_cliente, produto:r.produto, dataAprovacao:r.data_aprovacao, modal:r.modal, cia:r.cia, blAwb:r.bl_awb,
+      transportadora:r.transportadora, fornecedor:r.fornecedor, incoterm:r.incoterm, origem:r.origem, destino:r.destino,
+      etd:r.etd, eta:r.eta, nfEntrada:r.nf_entrada, nfExportacao:r.nf_exportacao, du:r.du, arclla:r.arclla,
+      certificadoOrigem:r.certificado_origem, invoicePacking:r.invoice_packing, aprovacaoDocs:r.aprovacao_docs,
+      ordemCompra:r.ordem_compra, pagamentoCliente:r.pagamento_cliente, pagamentoFornecedor:r.pagamento_fornecedor,
+      statusEnvio:r.status_envio, obs:r.obs,
+    }),
+  },
   contasBancarias: {
     db: 'contas_bancarias',
     toDb: (o) => ({ empresa_id: empresaIdDe(o.empresa), nome:o.nome, moeda:o.moeda, saldo_inicial: nOrNull(o.saldoInicial)||0, saldo_inicial_data: dOrNull(o.saldoInicialData) }),

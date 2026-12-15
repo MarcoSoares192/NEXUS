@@ -10,6 +10,11 @@ const CENTROS_CUSTO = ['PRODUTO','VIAGEM','LOGISTICA','DESPESA ADMINISTRATIVA','
 const CATEGORIAS_ADM = ['Pró-Labore','Salário','FGTS/Impostos','Viagens','Contabilidade','Sistema/TI','Aluguel','Benefícios','Despesas Gerais','Impostos','Comissão','Outros'];
 const STATUS_RECEBIMENTO_PROC = ['Pendente','Recebido Parcial','Recebido Total','Em Atraso'];
 const STATUS_DESPESA = ['Pago','Pendente','Vencido','Parcial'];
+const MODAIS_EMBARQUE = ['Marítimo','Aéreo','Rodoviário','Courier'];
+const INCOTERMS = ['EXW','FCA','FAS','FOB','CFR','CIF','CPT','CIP','DAP','DPU','DDP'];
+const STATUS_DOC_EMBARQUE = ['Pendente','Em Andamento','OK','N/A'];
+const STATUS_PAGTO_EMBARQUE = ['Pendente','Parcial','Pago'];
+const STATUS_ENVIO_EMBARQUE = ['Aguardando Aprovação','Em Preparação','A Embarcar','Embarcado','Em Trânsito','Entregue','Cancelado'];
 const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
 function uid(){ return 'r' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
@@ -18,7 +23,7 @@ function estadoVazio(){
   return {
     saldoInicialAno: 0,
     clientes: [], processos: [], despesas: [], contasReceber: [], contasPagar: [],
-    despAdm: [], outrasEntradas: [], contasBancarias: [],
+    despAdm: [], outrasEntradas: [], contasBancarias: [], embarques: [],
     checklistDiario: {}, checklistMensal: {},
     cotacoes: [], cotacaoContadores: {},
     empresasPerfil: { NEXUS:{}, CHALLENGE:{}, AXIA:{} },
@@ -69,6 +74,7 @@ async function carregarTudoDoBanco(){
   state.contasPagar = await dbListar('contasPagar');
   state.despAdm = await dbListar('despAdm');
   state.outrasEntradas = await dbListar('outrasEntradas');
+  state.embarques = await dbListar('embarques');
 
   // 3) configuração singleton (saldo inicial do ano)
   const { data: cfg } = await sb.from('configuracoes').select('*').eq('id', 1).maybeSingle();

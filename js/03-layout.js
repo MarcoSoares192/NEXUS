@@ -8,6 +8,7 @@ const NAV = [
   {group:'Operação', items:[
     {id:'cotacoes', label:'Cotações'},
     {id:'processos', label:'Processos'},
+    {id:'embarques', label:'Controle de Embarques'},
     {id:'despesasNexus', label:'Despesas NEXUS'},
     {id:'despesasCH', label:'Despesas CH'},
     {id:'resultado', label:'Resultado'},
@@ -36,6 +37,7 @@ const MODULE_TITLES = {
   clientes:['Clientes','Cadastro de clientes — alimenta os dropdowns de Processos'],
   cotacoes:['Cotações','Monte a proforma, exporte em PDF e gere a venda quando o cliente aprovar'],
   processos:['Processos','Cadastro operacional de processos de importação/exportação'],
+  embarques:['Controle de Embarques','Exportação — acompanhamento de embarque, documentos e pagamentos por processo'],
   despesasNexus:['Despesas NEXUS','Despesas pagas pela matriz financeira/operacional nos EUA'],
   despesasCH:['Despesas CH','Despesas pagas pela CHALLENGE (trading operacional no Brasil)'],
   resultado:['Resultado por Processo','Automático — cruza Processos × Despesas × Contas a Pagar (não editável)'],
@@ -102,7 +104,7 @@ function setEmpresaFiltro(v){ ui.empresaFiltro = v; render(); }
 
 function renderContent(){
   const map = {
-    dashboard: renderDashboard, clientes: renderClientes, cotacoes: renderCotacoesModulo, processos: renderProcessos,
+    dashboard: renderDashboard, clientes: renderClientes, cotacoes: renderCotacoesModulo, processos: renderProcessos, embarques: renderEmbarques,
     despesasNexus: renderDespesasNexus, despesasCH: renderDespesasCH, resultado: renderResultado,
     resultadoConsolidado: renderResultadoConsolidado, contasReceber: renderContasReceber,
     contasPagar: renderContasPagar, fecharCambio: renderFecharCambio, despAdm: renderDespAdm, fluxoCaixa: renderFluxoCaixa,

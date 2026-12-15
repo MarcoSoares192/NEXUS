@@ -24,6 +24,41 @@ function renderProcessos(){
   return kpis + renderCrudTable('processos', extras);
 }
 
+// ---------- CONTROLE DE EMBARQUES ----------
+const STATUS_ENVIO_JA_EMBARCADO = ['Embarcado','Em Trânsito','Entregue','Cancelado'];
+function embarqueAtrasadoNoEmbarque(r){
+  return !!r.etd && r.etd < todayISO() && !STATUS_ENVIO_JA_EMBARCADO.includes(r.statusEnvio);
+}
+function embarqueEtaVencido(r){
+  return !!r.eta && r.eta < todayISO() && r.statusEnvio!=='Entregue' && r.statusEnvio!=='Cancelado';
+}
+function corStatusEmbarque(v){
+  if(['OK','Pago','Entregue'].includes(v)) return 'badge-green';
+  if(['Pendente','Cancelado'].includes(v)) return 'badge-red';
+  if(['Embarcado','Em Trânsito'].includes(v)) return 'badge-blue';
+  if(v==='N/A') return 'badge-slate';
+  return 'badge-amber';
+}
+const CAMPOS_DOC_EMBARQUE = ['arclla','certificadoOrigem','invoicePacking','aprovacaoDocs','ordemCompra'];
+function renderEmbarques(){
+  const def = TABLE_DEFS.embarques;
+  const linhas = linhasComFiltro('embarques', def.colunas, porEmpresa(state.embarques)).filter(r=>r.statusEnvio!=='Cancelado');
+  const aEmbarcar = linhas.filter(r=>!STATUS_ENVIO_JA_EMBARCADO.includes(r.statusEnvio)).length;
+  const emTransito = linhas.filter(r=>r.statusEnvio==='Embarcado'||r.statusEnvio==='Em Trânsito').length;
+  const entregues = linhas.filter(r=>r.statusEnvio==='Entregue').length;
+  const docsPend = linhas.filter(r=>CAMPOS_DOC_EMBARQUE.some(k=>r[k]==='Pendente')).length;
+  const pagtoPend = linhas.filter(r=>r.pagamentoCliente==='Pendente'||r.pagamentoFornecedor==='Pendente').length;
+  const kpis = `
+  <div class="grid grid-5" style="margin-bottom:14px;">
+    ${kpiCard('A Embarcar', aEmbarcar, 'Ainda não embarcado', 'var(--amber)')}
+    ${kpiCard('Em Trânsito', emTransito, 'Embarcado / Em Trânsito', 'var(--accent)')}
+    ${kpiCard('Entregues', entregues, 'Status Envio = Entregue', 'var(--green)')}
+    ${kpiCard('Docs Pendentes', docsPend, 'Algum documento "Pendente"', 'var(--red)')}
+    ${kpiCard('Pagamentos Pendentes', pagtoPend, 'Cliente ou fornecedor "Pendente"', 'var(--slate)')}
+  </div>`;
+  return kpis + renderCrudTable('embarques');
+}
+
 function renderDespesasPorEmpresa(tabela, empresa, simbolo){
   const extras = [
     { label:'Saldo', render: d => { const v=despSaldo(d); return v===null? '—' : `${simbolo} ${fmtNum(v)}`; } },

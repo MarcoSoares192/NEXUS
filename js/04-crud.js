@@ -85,6 +85,7 @@ function openModal(tabela, id){
   if(!id && tabela==='processos' && typeof nextProcessoNumero==='function'){
     dados = Object.assign({ numero: nextProcessoNumero(todayISO()), statusRecebimento: 'Pendente' }, dados);
   }
+  if(!id && def.valoresPadrao){ dados = Object.assign({}, def.valoresPadrao, dados); }
   if(!id && def.empresaFixa){ dados = Object.assign({ empresa: def.empresaFixa }, dados); }
   ui.modal = { tabela, id: id||null, def, dados: Object.assign({}, dados) };
   render();
@@ -208,6 +209,7 @@ async function excluirLinha(tabela, id){
       state.contasPagar = state.contasPagar.filter(r=>r.despAdmId!==id);
     }
     if(tabelaReal==='processos'){
+      state.embarques = await dbListar('embarques');
       // já removemos o título automático de Contas a Receber acima; recarrega pra refletir
       state.contasReceber = await dbListar('contasReceber');
     }
@@ -367,6 +369,7 @@ function formatCellValue(col, v, row){
     return `<span class="mono">${col.moedaSimbolo||''} ${fmtMoedaMascara(Number(v).toFixed(2))}</span>`;
   }
   if(col.type==='clienteSelect') return esc(clienteNome(v));
+  if(col.badgeCor && v) return `<span class="badge ${col.badgeCor(v)}">${esc(v)}</span>`;
   if(col.type==='contaBancariaSelect'){
     if(!v) return '—';
     const c = state.contasBancarias.find(x=>x.id===v);
@@ -449,6 +452,41 @@ const TABLE_DEFS = {
       {key:'dataPagamento', label:'Data Pagamento', type:'date'},
       {key:'valorPago', label:'Valor Pago (R$)', type:'moeda', moedaSimbolo:'R$'},
       {key:'status', label:'Status', type:'select', options:STATUS_DESPESA},
+    ]
+  },
+  embarques: {
+    titulo:'Embarque', filtravel: true, dblClickEdit: true, primeiraColunaFixa: true,
+    valoresPadrao: { statusEnvio:'Aguardando Aprovação', empresa:'NEXUS' },
+    subtitulo:'Controle de embarques de exportação. Duplo clique na linha abre para editar. Ref NEXUS = Nº do processo (o cliente é preenchido pelo processo se ficar em branco). Linha em amarelo = ETD vencido e ainda não embarcado. ETA em vermelho = prazo de chegada vencido e não entregue. Documentos/pagamentos "Pendente" ficam em vermelho.',
+    linhaClass: r => embarqueAtrasadoNoEmbarque(r) ? 'row-warn' : '',
+    colunas:[
+      {key:'clienteId', label:'Cliente', type:'clienteSelect'},
+      {key:'processoNumero', label:'Ref NEXUS', type:'processoSelect', obrigatorio:true},
+      {key:'refCliente', label:'Ref Cliente', type:'text'},
+      {key:'produto', label:'Produto/Mercadoria', type:'text'},
+      {key:'dataAprovacao', label:'Data Aprovação', type:'date'},
+      {key:'modal', label:'Modal', type:'select', options:MODAIS_EMBARQUE},
+      {key:'cia', label:'CIA', type:'text'},
+      {key:'blAwb', label:'BL/AWB', type:'text', filtroVazio:true},
+      {key:'transportadora', label:'Transportadora', type:'text'},
+      {key:'fornecedor', label:'Fornecedor', type:'text'},
+      {key:'incoterm', label:'Incoterm', type:'select', options:INCOTERMS},
+      {key:'origem', label:'Origem', type:'text'},
+      {key:'destino', label:'Destino', type:'text'},
+      {key:'etd', label:'ETD', type:'date', filtroVazio:true},
+      {key:'eta', label:'ETA', type:'date', filtroVazio:true, alertaSe: r => embarqueEtaVencido(r)},
+      {key:'nfEntrada', label:'Nº NF (Entrada)', type:'text', filtroVazio:true},
+      {key:'nfExportacao', label:'Nº NF (Exp)', type:'text', filtroVazio:true},
+      {key:'du', label:'DU-E', type:'text', filtroVazio:true},
+      {key:'arclla', label:'ARCLLA', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.arclla==='Pendente'},
+      {key:'certificadoOrigem', label:'Certificado de Origem', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.certificadoOrigem==='Pendente'},
+      {key:'invoicePacking', label:'Invoice/Packing', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.invoicePacking==='Pendente'},
+      {key:'aprovacaoDocs', label:'Aprovação dos Docs', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.aprovacaoDocs==='Pendente'},
+      {key:'ordemCompra', label:'Ordem de Compra', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.ordemCompra==='Pendente'},
+      {key:'pagamentoCliente', label:'Pagamento Cliente', type:'select', options:STATUS_PAGTO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.pagamentoCliente==='Pendente'},
+      {key:'pagamentoFornecedor', label:'Pagamento Fornecedor', type:'select', options:STATUS_PAGTO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.pagamentoFornecedor==='Pendente'},
+      {key:'statusEnvio', label:'Status Envio', type:'select', options:STATUS_ENVIO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v)},
+      {key:'obs', label:'Observação', type:'textarea'},
     ]
   },
   contasBancarias: {
