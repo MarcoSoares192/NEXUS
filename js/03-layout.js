@@ -86,7 +86,8 @@ function render(){
             <option ${ui.empresaFiltro==='TODAS'?'selected':''} value="TODAS">Todas as empresas</option>
             ${EMPRESAS.map(e=>`<option ${ui.empresaFiltro===e?'selected':''} value="${e}">${e}</option>`).join('')}
           </select>
-          <button class="btn btn-ghost btn-sm" onclick="exportarJSON()">Exportar backup</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportarExcel(this)" title="Baixa todas as tabelas do banco em Excel (uma aba por tabela)">Backup Excel</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportarJSON(this)" title="Baixa todas as tabelas do banco em JSON">Backup JSON</button>
           <label class="btn btn-ghost btn-sm" style="margin:0;cursor:pointer;">Importar
             <input type="file" accept=".json" style="display:none" onchange="importarJSON(event)">
           </label>

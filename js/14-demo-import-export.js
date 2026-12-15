@@ -64,13 +64,111 @@ async function limparTudo(){
   }
 }
 
-function exportarJSON(){
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+// ---------- BACKUP COMPLETO DO BANCO (todas as tabelas) ----------
+const BACKUP_TABELAS = ['empresas','clientes','processos','despesas','contas_receber','contas_pagar',
+  'desp_adm','outras_entradas','contas_bancarias','embarques','cotacoes','cotacao_itens',
+  'cotacao_contadores','checklist_diario','checklist_mensal'];
+
+async function lerTabelaCompleta(tabela){
+  const linhas = []; const lote = 1000;
+  for(let ini=0; ; ini+=lote){
+    const { data, error } = await sb.from(tabela).select('*').range(ini, ini+lote-1);
+    if(error) throw new Error(tabela + ': ' + error.message);
+    linhas.push(...(data||[]));
+    if(!data || data.length < lote) break;
+  }
+  return linhas;
+}
+
+async function lerBancoCompleto(){
+  const dados = {}; const erros = {};
+  for(const t of BACKUP_TABELAS){
+    try{ dados[t] = await lerTabelaCompleta(t); }
+    catch(e){ erros[t] = e.message; }
+  }
+  return { dados, erros };
+}
+
+function baixarArquivo(blob, nome){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'nexus_erp_backup_' + todayISO() + '.json';
+  a.href = url; a.download = nome;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+}
+
+function carregarSheetJS(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((ok, falha)=>{
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = ()=> ok(); s.onerror = ()=> falha(new Error('não foi possível carregar a biblioteca do Excel (verifique a internet)'));
+    document.head.appendChild(s);
+  });
+}
+
+function carimboBackup(){
+  const d = new Date(); const p = n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+function avisoErrosBackup(erros){
+  const k = Object.keys(erros);
+  if(k.length) alert('Backup gerado, mas estas tabelas não puderam ser lidas:\n' + k.map(t=>`- ${t}: ${erros[t]}`).join('\n'));
+}
+
+async function comBotaoOcupado(btn, fn){
+  const txt = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Gerando...'; }
+  try{ await fn(); }
+  catch(e){ alert('Erro ao gerar backup: ' + e.message); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = txt; } }
+}
+
+// JSON: todas as tabelas do banco, exatamente como estão gravadas
+function exportarJSON(btn){
+  return comBotaoOcupado(btn, async ()=>{
+    const { dados, erros } = await lerBancoCompleto();
+    const backup = { sistema:'NEXUS ERP', geradoEm:new Date().toISOString(), tabelas:dados };
+    if(Object.keys(erros).length) backup.erros = erros;
+    baixarArquivo(new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'}),
+      'nexus_erp_backup_' + carimboBackup() + '.json');
+    avisoErrosBackup(erros);
+  });
+}
+
+// Excel: uma aba por tabela + aba "Resumo"
+function exportarExcel(btn){
+  return comBotaoOcupado(btn, async ()=>{
+    await carregarSheetJS();
+    const { dados, erros } = await lerBancoCompleto();
+    const wb = XLSX.utils.book_new();
+    const resumo = [['Tabela','Registros','Observação']];
+    for(const t of BACKUP_TABELAS){
+      resumo.push([t, dados[t] ? dados[t].length : 0, erros[t] ? 'ERRO: ' + erros[t] : '']);
+    }
+    resumo.push([], ['Gerado em', new Date().toLocaleString('pt-BR')]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), 'Resumo');
+    for(const t of BACKUP_TABELAS){
+      const linhas = dados[t] || [];
+      const cols = [...new Set(linhas.flatMap(r=>Object.keys(r)))];
+      const aoa = [cols.length ? cols : ['(sem registros)']];
+      for(const r of linhas){
+        aoa.push(cols.map(c=>{
+          const v = r[c];
+          if(v === null || v === undefined) return '';
+          if(typeof v === 'object'){ const j = JSON.stringify(v); return j.length > 32000 ? j.slice(0,32000) : j; }
+          if(typeof v === 'string' && v.length > 32000) return v.slice(0,32000);
+          return v;
+        }));
+      }
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), t.slice(0,31));
+    }
+    const buf = XLSX.write(wb, { bookType:'xlsx', type:'array' });
+    baixarArquivo(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),
+      'nexus_erp_backup_' + carimboBackup() + '.xlsx');
+    avisoErrosBackup(erros);
+  });
 }
 
 function importarJSON(evt){
