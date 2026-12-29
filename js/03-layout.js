@@ -37,7 +37,7 @@ const MODULE_TITLES = {
   clientes:['Clientes','Cadastro de clientes — alimenta os dropdowns de Processos'],
   cotacoes:['Cotações','Monte a proforma, exporte em PDF e gere a venda quando o cliente aprovar'],
   processos:['Processos','Cadastro operacional de processos de importação/exportação'],
-  embarques:['Controle de Embarques','Exportação — acompanhamento de embarque, documentos e pagamentos por processo'],
+  embarques:['Controle de Embarques','Kanban dos processos — alimentado pelo botão FILES de cada processo'],
   despesasNexus:['Despesas NEXUS','Despesas pagas pela matriz financeira/operacional nos EUA'],
   despesasCH:['Despesas CH','Despesas pagas pela CHALLENGE (trading operacional no Brasil)'],
   resultado:['Resultado por Processo','Automático — cruza Processos × Despesas × Contas a Pagar (não editável)'],

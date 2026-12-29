@@ -11,7 +11,7 @@ function fieldInput(col, value, extra, dadosAtuais){
       opts = opts.filter(o=> o==='Em Atraso' || o==='Pendente');
     }
     return `<select ${common} ${extra}>
-      <option value="">—</option>
+      <option value="">${esc(col.rotuloVazio||'—')}</option>
       ${opts.map(o=>`<option value="${esc(o)}" ${String(value)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}
     </select>`;
   }
@@ -78,7 +78,7 @@ function maskMoedaInput(el){
   el.value = fmtMoedaMascara(el.dataset.raw);
 }
 
-function openModal(tabela, id){
+function openModal(tabela, id, opcoes){
   const def = TABLE_DEFS[tabela];
   const tabelaReal = def.tabelaReal || tabela;
   let dados = id ? state[tabelaReal].find(r=>r.id===id) : {};
@@ -87,25 +87,30 @@ function openModal(tabela, id){
   }
   if(!id && def.valoresPadrao){ dados = Object.assign({}, def.valoresPadrao, dados); }
   if(!id && def.empresaFixa){ dados = Object.assign({ empresa: def.empresaFixa }, dados); }
-  ui.modal = { tabela, id: id||null, def, dados: Object.assign({}, dados) };
+  ui.modal = Object.assign({ tabela, id: id||null, def, dados: Object.assign({}, dados) }, opcoes);
   render();
 }
 function closeModal(){ ui.modal = null; render(); }
 
 function renderModal(){
   const { def, dados, id, tabela } = ui.modal;
+  const ehProcesso = tabela==='processos';
+  const procAtual = ehProcesso && id ? state.processos.find(p=>p.id===id) : null;
+  const camposHTML = def.colunas.map(col => `
+          <div class="field">
+            <label ${tabela==='contasPagar' && col.key==='valor' ? 'id="lbl_valor_cap"' : ''}>${tabela==='contasPagar' && col.key==='valor' ? (dados.empresa==='NEXUS'?'Valor (US$)':'Valor (R$)') : col.label}${col.obrigatorio?' *':''}</label>
+            ${fieldInput(col, dados[col.key], (tabela==='contasPagar' && col.key==='empresa') ? `onchange="atualizarLabelValorCAP(this.value)"` : '', dados)}
+          </div>
+        `).join('');
   return `
   <div class="modal-overlay">
     <div class="modal">
       <h3>${id? 'Editar' : 'Novo'} — ${def.titulo}</h3>
       <div class="modal-sub">${def.subtitulo||''}</div>
       <form id="modalForm" onsubmit="event.preventDefault(); salvarModal();">
-        ${def.colunas.map(col => `
-          <div class="field">
-            <label ${tabela==='contasPagar' && col.key==='valor' ? 'id="lbl_valor_cap"' : ''}>${tabela==='contasPagar' && col.key==='valor' ? (dados.empresa==='NEXUS'?'Valor (US$)':'Valor (R$)') : col.label}${col.obrigatorio?' *':''}</label>
-            ${fieldInput(col, dados[col.key], (tabela==='contasPagar' && col.key==='empresa') ? `onchange="atualizarLabelValorCAP(this.value)"` : '', dados)}
-          </div>
-        `).join('')}
+        ${ehProcesso
+          ? renderAbasProcesso() + painelProcesso('GERAL', camposHTML) + painelProcesso('FINAN', renderFinanProcesso(procAtual)) + painelProcesso('FILES', renderFilesProcesso(procAtual))
+          : camposHTML}
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
           <button type="submit" class="btn btn-primary">Salvar</button>
@@ -149,7 +154,12 @@ async function salvarModal(){
     novo[col.key] = v;
   });
   if(def.empresaFixa) novo.empresa = def.empresaFixa;
-  if(erro){ alert(erro); return; }
+  if(erro){ if(tabela==='processos') trocarAbaProcesso('GERAL'); alert(erro); return; }
+  const abas = tabela==='processos' ? lerAbasProcesso() : null;
+  if(abas && abas.erro){ trocarAbaProcesso('FINAN'); alert(abas.erro); return; }
+  if(tabela==='embarques' && state.embarques.some(e=>e.processoNumero===novo.processoNumero && e.id!==id)){
+    alert(`O processo ${novo.processoNumero} já tem um embarque cadastrado. Edite o registro existente.`); return;
+  }
   const btn = document.querySelector('#modalForm button[type="submit"]');
   if(btn){ btn.disabled = true; btn.textContent = 'Salvando...'; }
   try{
@@ -164,7 +174,9 @@ async function salvarModal(){
     } else {
       salvo = await dbInserir(tabelaReal, novo);
       state[tabelaReal].push(salvo);
+      if(abas) ui.modal.id = salvo.id; // se FINAN/FILES falhar, salvar de novo não duplica o processo
     }
+    if(abas) await salvarAbasProcesso(salvo, abas);
     if(tabelaReal==='despesas'){
       await sincronizarContaAPagarDaDespesa(salvo);
       state.contasPagar = await dbListar('contasPagar');
@@ -210,6 +222,7 @@ async function excluirLinha(tabela, id){
     }
     if(tabelaReal==='processos'){
       state.embarques = await dbListar('embarques');
+      state.processoFornecedores = state.processoFornecedores.filter(f=>f.processoId!==id);
       // já removemos o título automático de Contas a Receber acima; recarrega pra refletir
       state.contasReceber = await dbListar('contasReceber');
     }
@@ -353,6 +366,7 @@ function renderCrudTable(tabela, colunasExtras){
   </table></div>`;
 }
 function formatCellValue(col, v, row){
+  if(col.textoSeVazio && !v) return esc(col.textoSeVazio(row));
   if(row && row.valorMoedaSemDue && (col.key==='dataFechCambio' || col.key==='valorCambio')){
     return `<span class="badge badge-slate">SEM DUE</span>`;
   }
@@ -456,8 +470,8 @@ const TABLE_DEFS = {
   },
   embarques: {
     titulo:'Embarque', filtravel: true, dblClickEdit: true, primeiraColunaFixa: true,
-    valoresPadrao: { statusEnvio:'Aguardando Aprovação', empresa:'NEXUS' },
-    subtitulo:'Controle de embarques de exportação. Duplo clique na linha abre para editar. Ref NEXUS = Nº do processo (o cliente é preenchido pelo processo se ficar em branco). Linha em amarelo = ETD vencido e ainda não embarcado. ETA em vermelho = prazo de chegada vencido e não entregue. Documentos/pagamentos "Pendente" ficam em vermelho.',
+    valoresPadrao: { empresa:'NEXUS' },
+    subtitulo:'Controle de embarques de exportação. Duplo clique na linha abre para editar. Ref NEXUS = Nº do processo (o cliente é preenchido pelo processo se ficar em branco). Linha em amarelo = ETD vencido e ainda não embarcado. ETA em vermelho = prazo de chegada vencido e processo não finalizado. Documentos/pagamentos "Pendente" ficam em vermelho.',
     linhaClass: r => embarqueAtrasadoNoEmbarque(r) ? 'row-warn' : '',
     colunas:[
       {key:'clienteId', label:'Cliente', type:'clienteSelect'},
@@ -485,7 +499,7 @@ const TABLE_DEFS = {
       {key:'ordemCompra', label:'Ordem de Compra', type:'select', options:STATUS_DOC_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.ordemCompra==='Pendente'},
       {key:'pagamentoCliente', label:'Pagamento Cliente', type:'select', options:STATUS_PAGTO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.pagamentoCliente==='Pendente'},
       {key:'pagamentoFornecedor', label:'Pagamento Fornecedor', type:'select', options:STATUS_PAGTO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), alertaSe: r => r.pagamentoFornecedor==='Pendente'},
-      {key:'statusEnvio', label:'Status Envio', type:'select', options:STATUS_ENVIO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v)},
+      {key:'statusEnvio', label:'Status Envio', type:'select', options:STATUS_ENVIO_EMBARQUE, badgeCor: v=>corStatusEmbarque(v), rotuloVazio:'Automático', textoSeVazio: r=>'Automático: '+statusEnvioEfetivo(r)},
       {key:'obs', label:'Observação', type:'textarea'},
     ]
   },

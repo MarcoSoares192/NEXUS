@@ -25,34 +25,41 @@ function renderProcessos(){
 }
 
 // ---------- CONTROLE DE EMBARQUES ----------
-const STATUS_ENVIO_JA_EMBARCADO = ['Embarcado','Em Trânsito','Entregue','Cancelado'];
+const STATUS_ENVIO_JA_EMBARCADO = ['Embarcado s/ Recebimento','Embarcado s/ DUE - Passageiro','Embarcado Fornecedor em Aberto','Finalizado','Cancelado'];
 function embarqueAtrasadoNoEmbarque(r){
-  return !!r.etd && r.etd < todayISO() && !STATUS_ENVIO_JA_EMBARCADO.includes(r.statusEnvio);
+  return !!r.etd && r.etd < todayISO() && !STATUS_ENVIO_JA_EMBARCADO.includes(statusEnvioEfetivo(r));
 }
 function embarqueEtaVencido(r){
-  return !!r.eta && r.eta < todayISO() && r.statusEnvio!=='Entregue' && r.statusEnvio!=='Cancelado';
+  return !!r.eta && r.eta < todayISO() && !['Finalizado','Cancelado'].includes(statusEnvioEfetivo(r));
 }
 function corStatusEmbarque(v){
-  if(['OK','Pago','Entregue'].includes(v)) return 'badge-green';
+  if(['OK','Pago','Finalizado'].includes(v)) return 'badge-green';
   if(['Pendente','Cancelado'].includes(v)) return 'badge-red';
-  if(['Embarcado','Em Trânsito'].includes(v)) return 'badge-blue';
+  if(String(v).startsWith('Embarcado')) return 'badge-blue';
   if(v==='N/A') return 'badge-slate';
   return 'badge-amber';
 }
 const CAMPOS_DOC_EMBARQUE = ['arclla','certificadoOrigem','invoicePacking','aprovacaoDocs','ordemCompra'];
 function renderEmbarques(){
+  const lista = ui.embarquesVista==='lista';
+  return `<div class="pill-tabs">
+    <div class="pill-tab ${lista?'':'active'}" onclick="setEmbarquesVista('kanban')">Kanban</div>
+    <div class="pill-tab ${lista?'active':''}" onclick="setEmbarquesVista('lista')">Lista detalhada</div>
+  </div>` + (lista ? renderListaEmbarques() : renderKanbanEmbarques());
+}
+function renderListaEmbarques(){
   const def = TABLE_DEFS.embarques;
   const linhas = linhasComFiltro('embarques', def.colunas, porEmpresa(state.embarques)).filter(r=>r.statusEnvio!=='Cancelado');
-  const aEmbarcar = linhas.filter(r=>!STATUS_ENVIO_JA_EMBARCADO.includes(r.statusEnvio)).length;
-  const emTransito = linhas.filter(r=>r.statusEnvio==='Embarcado'||r.statusEnvio==='Em Trânsito').length;
-  const entregues = linhas.filter(r=>r.statusEnvio==='Entregue').length;
+  const aEmbarcar = linhas.filter(r=>!STATUS_ENVIO_JA_EMBARCADO.includes(statusEnvioEfetivo(r))).length;
+  const emTransito = linhas.filter(r=>statusEnvioEfetivo(r).startsWith('Embarcado')).length;
+  const entregues = linhas.filter(r=>statusEnvioEfetivo(r)==='Finalizado').length;
   const docsPend = linhas.filter(r=>CAMPOS_DOC_EMBARQUE.some(k=>r[k]==='Pendente')).length;
   const pagtoPend = linhas.filter(r=>r.pagamentoCliente==='Pendente'||r.pagamentoFornecedor==='Pendente').length;
   const kpis = `
   <div class="grid grid-5" style="margin-bottom:14px;">
     ${kpiCard('A Embarcar', aEmbarcar, 'Ainda não embarcado', 'var(--amber)')}
-    ${kpiCard('Em Trânsito', emTransito, 'Embarcado / Em Trânsito', 'var(--accent)')}
-    ${kpiCard('Entregues', entregues, 'Status Envio = Entregue', 'var(--green)')}
+    ${kpiCard('Embarcados', emTransito, 'Embarcado, ainda não finalizado', 'var(--accent)')}
+    ${kpiCard('Finalizados', entregues, 'Status Envio = Finalizado', 'var(--green)')}
     ${kpiCard('Docs Pendentes', docsPend, 'Algum documento "Pendente"', 'var(--red)')}
     ${kpiCard('Pagamentos Pendentes', pagtoPend, 'Cliente ou fornecedor "Pendente"', 'var(--slate)')}
   </div>`;

@@ -66,7 +66,7 @@ async function limparTudo(){
 
 // ---------- BACKUP COMPLETO DO BANCO (todas as tabelas) ----------
 const BACKUP_TABELAS = ['empresas','clientes','processos','despesas','contas_receber','contas_pagar',
-  'desp_adm','outras_entradas','contas_bancarias','embarques','cotacoes','cotacao_itens',
+  'desp_adm','outras_entradas','contas_bancarias','embarques','processo_fornecedores','cotacoes','cotacao_itens',
   'cotacao_contadores','checklist_diario','checklist_mensal'];
 
 async function lerTabelaCompleta(tabela){

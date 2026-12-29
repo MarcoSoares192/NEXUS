@@ -116,3 +116,33 @@ tr.filtro-row th{padding:4px 6px;background:#f9fafb;}
 .kpi-compact .kpi .label{font-size:10.5px;}
 .kpi-compact .kpi .value{font-size:18px;margin-top:4px;}
 .kpi-compact .kpi .sub{font-size:11px;margin-top:4px;}
+
+/* Processo: botões GERAL / FINAN / FILES */
+.proc-abas{display:flex;justify-content:center;gap:8px;margin-bottom:16px;}
+.proc-aba{min-width:92px;padding:8px 18px;border:2px solid #0f3b57;border-radius:4px;background:#fff;color:#0f3b57;font-size:13px;font-weight:700;letter-spacing:.4px;cursor:pointer;font-family:inherit;}
+.proc-aba:hover{background:#e8f1f7;}
+.proc-aba.active{background:#17608c;color:#fff;}
+.finan-tabela{margin-bottom:10px;}
+.finan-tabela thead th{position:static;padding:7px 6px;}
+.finan-tabela tbody td{padding:5px 4px;border-bottom:none;}
+.finan-tabela tbody tr:hover{background:none;}
+.finan-tabela input,.finan-tabela select{width:100%;padding:7px 8px;border:1px solid #d1d5db;border-radius:8px;font-size:12.5px;color:#111827;font-family:inherit;}
+.finan-tabela .fin-valor{min-width:92px;text-align:right;}
+.finan-tabela .fin-status{min-width:92px;}
+.finan-tabela .fin-modo{min-width:86px;}
+
+/* Kanban do Controle de Embarques */
+.kb-busca{width:320px;max-width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;font-family:inherit;}
+.kb-quadro{display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-bottom:10px;}
+.kb-coluna{flex:1 0 170px;background:#e9ecf1;border-radius:12px;padding:10px 8px;border:2px solid transparent;}
+.kb-coluna.kb-alvo{border-color:var(--accent);}
+.kb-topo{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:700;color:#374151;text-transform:uppercase;padding:2px 6px 10px;line-height:1.35;}
+.kb-qtd{color:#6b7280;}
+.kb-cards{display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow-y:auto;padding:1px;}
+.kb-card{background:#fff;border-radius:8px;padding:9px 10px;box-shadow:0 1px 2px rgba(15,23,42,.18);cursor:pointer;}
+.kb-card:hover{box-shadow:0 0 0 2px var(--accent);}
+.kb-card-titulo{font-size:12.8px;color:#1f2937;line-height:1.4;overflow-wrap:anywhere;}
+.kb-card-info{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:11.5px;color:#6b7280;}
+.kb-atraso{background:#c9372c;color:#fff;border-radius:4px;padding:2px 6px;font-weight:600;}
+.kb-add{width:100%;margin-top:8px;padding:7px 8px;border:none;border-radius:8px;background:none;color:#4b5563;font-size:12.5px;text-align:left;cursor:pointer;font-family:inherit;}
+.kb-add:hover{background:#dde1e8;}

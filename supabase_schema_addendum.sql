@@ -98,3 +98,20 @@ create table if not exists public.embarques (
 );
 alter table public.embarques enable row level security;
 create policy embarques_authenticated_all on public.embarques for all to authenticated using (true) with check (true);
+
+-- FINAN do processo (dez/2026): fornecedores por processo + 1 embarque por processo
+create table if not exists public.processo_fornecedores (
+  id uuid primary key default gen_random_uuid(),
+  processo_id uuid not null references public.processos(id) on delete cascade,
+  ordem integer not null default 0,
+  fornecedor text not null,
+  valor numeric,
+  status text not null default 'A PAGAR' check (status in ('PAGO','A PAGAR')),
+  modo text check (modo in ('PIX','BOLETO')),
+  created_at timestamptz not null default now()
+);
+create index if not exists processo_fornecedores_processo_idx on public.processo_fornecedores(processo_id);
+alter table public.processo_fornecedores enable row level security;
+create policy processo_fornecedores_authenticated_all on public.processo_fornecedores for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.processo_fornecedores to authenticated;
+create unique index if not exists embarques_processo_unico on public.embarques(processo_id);

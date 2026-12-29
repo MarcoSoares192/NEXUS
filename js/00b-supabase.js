@@ -131,6 +131,11 @@ const TABLE_MAP = {
       statusEnvio:r.status_envio, obs:r.obs,
     }),
   },
+  processoFornecedores: {
+    db: 'processo_fornecedores',
+    toDb: (o) => ({ processo_id:o.processoId, ordem:o.ordem||0, fornecedor:o.fornecedor, valor: nOrNull(o.valor), status:o.status, modo: dOrNull(o.modo) }),
+    fromDb: (r) => ({ id:r.id, processoId:r.processo_id, ordem:r.ordem, fornecedor:r.fornecedor, valor:r.valor, status:r.status, modo:r.modo }),
+  },
   contasBancarias: {
     db: 'contas_bancarias',
     toDb: (o) => ({ empresa_id: empresaIdDe(o.empresa), nome:o.nome, moeda:o.moeda, saldo_inicial: nOrNull(o.saldoInicial)||0, saldo_inicial_data: dOrNull(o.saldoInicialData) }),
