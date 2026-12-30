@@ -9,12 +9,19 @@ function renderResultado(){
   const totalReceita = dados.reduce((s,r)=>s+r.receita,0);
   const totalDespesas = dados.reduce((s,r)=>s+r.totalDespesas,0);
   const totalLucro = dados.reduce((s,r)=>s+r.lucro,0);
+  const soma = (linhas, campo) => linhas.reduce((s,r)=>s+(r[campo]||0),0);
+  const grupos = agruparPorAno(dados, r=>r.ano);
+  const porAno = campo => grupos.map(g=>({ ano:g.ano, valor: fmtMoney(soma(g.linhas, campo)) }));
+  const lucroPorAno = grupos.map(g=>{
+    const receita = soma(g.linhas,'receita'), lucro = soma(g.linhas,'lucro');
+    return { ano:g.ano, valor: fmtMoney(lucro), sub: 'Margem: '+(receita ? fmtPct(lucro/receita) : '—') };
+  });
   return `
   <div class="hint">Automático — cruza Processos × Despesas × Contas a Pagar para calcular lucro e margem por processo. Não editável aqui; edite nas telas de origem.</div>
   <div class="grid grid-3" style="margin-bottom:18px;">
-    ${kpiCard('Receita (fechada)', fmtMoney(totalReceita), dados.length+' processo(s)', 'var(--accent)')}
-    ${kpiCard('Despesas Totais', fmtMoney(totalDespesas), '', 'var(--amber)')}
-    ${kpiCard('Lucro Consolidado', fmtMoney(totalLucro), 'Margem: '+fmtPct(totalReceita?totalLucro/totalReceita:0), 'var(--green)')}
+    ${kpiCardAnos('Receita (fechada)', porAno('receita'), `Total: ${fmtMoney(totalReceita)} • ${dados.length} processo(s)`, 'var(--accent)', true)}
+    ${kpiCardAnos('Despesas Totais', porAno('totalDespesas'), `Total: ${fmtMoney(totalDespesas)}`, 'var(--amber)', true)}
+    ${kpiCardAnos('Lucro Líquido e Margem', lucroPorAno, `Total: ${fmtMoney(totalLucro)} • Margem: ${fmtPct(totalReceita?totalLucro/totalReceita:0)}`, 'var(--green)', true)}
   </div>
   <div class="table-wrap"><table>
     <thead><tr>
@@ -23,8 +30,7 @@ function renderResultado(){
       <th class="text-right">Desp. Totais</th><th class="text-right">Desp. Pagas</th><th class="text-right">Desp. Pendentes</th>
       <th class="text-right">Lucro</th><th class="text-right">Margem</th>
     </tr></thead>
-    <tbody>
-      ${dados.map(r=>`
+    ${renderCorpoPorAno('resultado', dados, r=>r.ano, 12, r=>`
         <tr>
           <td><b>${esc(r.numero)}</b></td>
           <td>${esc(r.cliente)}</td>
@@ -39,8 +45,7 @@ function renderResultado(){
           <td class="text-right mono" style="font-weight:700;color:${r.lucro>=0?'#15803d':'#b91c1c'}">${fmtMoney(r.lucro)}</td>
           <td class="text-right">${fmtPct(r.margem)}</td>
         </tr>
-      `).join('')}
-    </tbody>
+      `)}
   </table></div>
   `;
 }
@@ -71,7 +76,7 @@ function calcResultadoGrupoPorProcesso(){
     const margemPct = (resultadoNexusUSD!==null && valorNexus>0) ? (resultadoNexusUSD/valorNexus) : null;
     const lucroNexusUSD = valorNexus - despesasNexusUSD;
     const margemNexusPct = valorNexus>0 ? (lucroNexusUSD/valorNexus) : null;
-    return { numero:p.numero, cliente: clienteNome(p.clienteId), empresa:p.empresa,
+    return { numero:p.numero, ano: anoDoProcesso(p), cliente: clienteNome(p.clienteId), empresa:p.empresa,
       valorNexus, cambioRecebidoChallengeRS, despesasNexusUSD, despesasChallengeRS,
       resultadoNexusUSD, resultadoOperacionalChallengeRS, margemPct, lucroNexusUSD, margemNexusPct };
   });
@@ -84,11 +89,12 @@ function renderResultadoConsolidado(){
   }
   const totalNexusUSD = dados.reduce((s,r)=>s+(r.resultadoNexusUSD||0),0);
   const totalOperChallengeRS = dados.reduce((s,r)=>s+(r.resultadoOperacionalChallengeRS||0),0);
+  const porAno = (campo, fmt) => agruparPorAno(dados, r=>r.ano).map(g=>({ ano:g.ano, valor: fmt(g.linhas.reduce((s,r)=>s+(r[campo]||0),0)) }));
   return `
   <div class="hint">Visão do grupo por processo. Resultado NEXUS = Valor NEXUS − Despesas NEXUS + (Resultado Operacional CHALLENGE ÷ Taxa de Câmbio do processo). Sem taxa de câmbio preenchida no processo, o Resultado NEXUS não pode ser calculado.</div>
   <div class="grid grid-2" style="margin-bottom:18px;">
-    ${kpiCard('Resultado NEXUS (US$)', 'US$ '+fmtNum(totalNexusUSD), dados.length+' processo(s)', 'var(--green)')}
-    ${kpiCard('Resultado Operacional CHALLENGE (R$)', fmtMoney(totalOperChallengeRS), 'Visão isolada para transfer pricing', 'var(--accent2)')}
+    ${kpiCardAnos('Resultado NEXUS (US$)', porAno('resultadoNexusUSD', v=>'US$ '+fmtNum(v)), `Total: US$ ${fmtNum(totalNexusUSD)} • ${dados.length} processo(s)`, 'var(--green)', true)}
+    ${kpiCardAnos('Resultado Operacional CHALLENGE (R$)', porAno('resultadoOperacionalChallengeRS', v=>fmtMoney(v)), `Total: ${fmtMoney(totalOperChallengeRS)} • Visão isolada para transfer pricing`, 'var(--accent2)', true)}
   </div>
   <div class="table-wrap"><table>
     <thead><tr>
@@ -103,8 +109,7 @@ function renderResultadoConsolidado(){
       <th class="text-right">Resultado Consolidado (USD)</th>
       <th class="text-right">Margem %</th>
     </tr></thead>
-    <tbody>
-      ${dados.map(r=>`
+    ${renderCorpoPorAno('resultadoConsolidado', dados, r=>r.ano, 11, r=>`
         <tr>
           <td><b>${esc(r.numero)}</b></td>
           <td>${esc(r.cliente)}</td>
@@ -118,8 +123,7 @@ function renderResultadoConsolidado(){
           <td class="text-right mono" style="font-weight:700;color:${r.resultadoNexusUSD>=0?'#15803d':'#b91c1c'}">${r.resultadoNexusUSD===null?'—':'US$ '+fmtNum(r.resultadoNexusUSD)}</td>
           <td class="text-right mono" style="font-weight:700;color:${r.margemPct>=0?'#15803d':'#b91c1c'}">${r.margemPct===null?'—':fmtPct(r.margemPct)}</td>
         </tr>
-      `).join('')}
-    </tbody>
+      `)}
   </table></div>
   `;
 }

@@ -14,6 +14,25 @@ function procAReceberEstUSD(p){
   return fech===null ? Number(p.valorMoeda) : 0;
 }
 
+// --- ANO DOS LANÇAMENTOS (separação 2026 / 2027 / ...) ---
+// Processo: ano do próprio número (NEXUS26/NNN -> 2026); sem número padrão, usa a Data Abertura.
+// Despesa: ano da Data Pagamento; sem ela, vencimento, data de lançamento ou o ano do processo vinculado.
+const ANOS_FIXOS = [2026, 2027];
+const SEM_ANO = 'Sem data';
+function anoDaData(s){ const d = parseDate(s); return d ? d.getFullYear() : null; }
+function anoDoNumeroProcesso(numero){ const m = /^NEXUS(\d{2})\//i.exec(numero||''); return m ? 2000+Number(m[1]) : null; }
+function anoDoProcesso(p){ return anoDoNumeroProcesso(p.numero) || anoDaData(p.dataAbertura) || SEM_ANO; }
+function anoDaDespesa(d){
+  return anoDaData(d.dataPagamento) || anoDaData(d.dataVencimento) || anoDaData(d.data) || anoDoNumeroProcesso(d.processoNumero) || SEM_ANO;
+}
+// [{ano, linhas}] — 2026 e 2027 sempre aparecem; outros anos (e "Sem data") só quando há lançamento
+function agruparPorAno(linhas, anoDe){
+  const grupos = new Map(ANOS_FIXOS.map(a=>[a, []]));
+  linhas.forEach(r=>{ const a = anoDe(r); if(!grupos.has(a)) grupos.set(a, []); grupos.get(a).push(r); });
+  return [...grupos].map(([ano, linhas])=>({ano, linhas}))
+    .sort((a,b)=> (a.ano===SEM_ANO) - (b.ano===SEM_ANO) || a.ano - b.ano);
+}
+
 // --- DESPESAS (por processo) ---
 function despSaldo(d){ return (d.valorPago!=null && d.valorPago!=='') ? 0 : null; }
 
@@ -88,7 +107,7 @@ function calcResultado(){
     if(p.statusRecebimento==='Recebido Total') statusProcesso='Concluído';
     else if(p.dataEmbarque) statusProcesso='Embarcado';
     const statusCambio = fech!==null ? 'Fechado' : 'Em aberto';
-    return { numero:p.numero, cliente: clienteNome(p.clienteId), statusProcesso, statusCambio,
+    return { numero:p.numero, ano: anoDoProcesso(p), cliente: clienteNome(p.clienteId), statusProcesso, statusCambio,
       receita, recebido, aReceber, totalDespesas, despesasPagas, despesasPendentes, lucro, margem, empresa:p.empresa };
   });
 }

@@ -13,11 +13,12 @@ function renderProcessos(){
   const linhasBase = porEmpresa(state.processos);
   const linhasFiltradas = def.filtravel ? linhasComFiltro('processos', def.colunas, linhasBase) : linhasBase;
   const totalProcessos = linhasFiltradas.length;
+  const porAno = agruparPorAno(linhasFiltradas, anoDoProcesso).map(g=>({ ano:g.ano, valor:g.linhas.length }));
   const totalAtraso = linhasFiltradas.filter(p=>p.statusRecebimento==='Pendente').length;
   const totalAEmbarcar = linhasFiltradas.filter(p=>!p.dataEmbarque).length;
   const kpis = `
   <div class="grid grid-3" style="margin-bottom:14px;">
-    ${kpiCard('Nº Processos', totalProcessos, '', 'var(--accent)')}
+    ${kpiCardAnos('Nº Processos', porAno, `Total: ${totalProcessos}`, 'var(--accent)')}
     ${kpiCard('Atraso', totalAtraso, 'Status Recebimento = Pendente', 'var(--amber)')}
     ${kpiCard('A Embarcar', totalAEmbarcar, 'Sem Data de Embarque', 'var(--slate)')}
   </div>`;
@@ -72,13 +73,16 @@ function renderDespesasPorEmpresa(tabela, empresa, simbolo){
   ];
   const linhas = state.despesas.filter(d=>d.empresa===empresa);
   const totalPago = linhas.reduce((s,d)=>s+(Number(d.valorPago)||0),0);
+  const porAno = agruparPorAno(linhas, anoDaDespesa).map(g=>({
+    ano:g.ano, valor: simbolo + ' ' + fmtNum(g.linhas.reduce((s,d)=>s+(Number(d.valorPago)||0),0)), sub: `${g.linhas.length} despesa(s)`,
+  }));
   const porCC = {};
   linhas.forEach(d=>{ if(!d.centroCusto) return; porCC[d.centroCusto] = (porCC[d.centroCusto]||0) + (Number(d.valorPago)||0); });
   const top3 = Object.entries(porCC).map(([centro,valor])=>({centro,valor})).sort((a,b)=>b.valor-a.valor).slice(0,3);
   setTimeout(()=>desenharChartTop3CentroCusto(top3, simbolo), 0);
   return `
   <div class="grid grid-2" style="margin-bottom:18px;">
-    ${kpiCard('Total Pago', simbolo + ' ' + fmtNum(totalPago), `${linhas.length} despesa(s)`, 'var(--green)')}
+    ${kpiCardAnos('Total de Despesas', porAno, `Total geral: ${simbolo} ${fmtNum(totalPago)} • ${linhas.length} despesa(s)`, 'var(--green)')}
     <div class="card"><canvas id="chartTop3CC" height="100"></canvas></div>
   </div>
   ${renderCrudTable(tabela, extras)}

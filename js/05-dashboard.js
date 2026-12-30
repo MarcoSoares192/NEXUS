@@ -171,6 +171,15 @@ function renderDashboard(){
   `;
 }
 
+// Card com um valor por ano. itens: [{ano, valor, sub}]; empilhado = um ano embaixo do outro
+function kpiCardAnos(label, itens, sub, color, empilhado){
+  return `<div class="kpi"><div class="accent-bar" style="background:${color}"></div>
+    <div class="label">${label}</div>
+    <div class="kpi-anos ${empilhado?'kpi-anos-empilhado':''}">
+      ${itens.map(i=>`<div class="kpi-ano"><span class="kpi-ano-tag">${i.ano}</span><span class="kpi-ano-valor mono">${i.valor}</span>${i.sub?`<span class="kpi-ano-sub">${i.sub}</span>`:''}</div>`).join('')}
+    </div>
+    <div class="sub">${sub}</div></div>`;
+}
 function kpiCard(label, value, sub, color){
   return `<div class="kpi"><div class="accent-bar" style="background:${color}"></div>
     <div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;

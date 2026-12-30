@@ -316,6 +316,28 @@ function renderFiltroCelula(tabela, c, linhasBase){
     <input type="checkbox" id="filtroVazio_${tabela}_${c.key}" ${vazioAtivo?'checked':''} onchange="aplicarFiltroColuna('${tabela}','${c.key}',this.checked?FILTRO_VAZIO:'')"> Vazio</label>`;
 }
 
+// ---------- grupos por ano na tabela (abre/fecha como as pastas do Outlook) ----------
+let anosRecolhidos = {}; // { 'tabela|ano': true } — lembrado no navegador
+try{ anosRecolhidos = JSON.parse(localStorage.getItem('nexus_anos_recolhidos')) || {}; }catch(e){}
+function alternarGrupoAno(botao, chave){
+  const recolher = !anosRecolhidos[chave];
+  if(recolher) anosRecolhidos[chave] = true; else delete anosRecolhidos[chave];
+  try{ localStorage.setItem('nexus_anos_recolhidos', JSON.stringify(anosRecolhidos)); }catch(e){}
+  botao.setAttribute('aria-expanded', String(!recolher));
+  botao.closest('tbody').nextElementSibling.hidden = recolher;
+}
+function renderCorpoPorAno(tabela, linhas, anoDe, nColunas, renderLinha){
+  return agruparPorAno(linhas, anoDe).map(g=>{
+    const chave = tabela+'|'+g.ano;
+    const recolhido = !!anosRecolhidos[chave];
+    return `<tbody><tr class="grupo-ano"><td colspan="${nColunas}">
+        <button type="button" class="grupo-ano-btn" aria-expanded="${!recolhido}" onclick="alternarGrupoAno(this,'${chave}')"><span class="grupo-ano-seta"></span>${g.ano}<span class="grupo-ano-qtd">${g.linhas.length}</span></button>
+      </td></tr></tbody>
+      <tbody ${recolhido?'hidden':''}>${g.linhas.length ? g.linhas.map(renderLinha).join('')
+        : `<tr><td colspan="${nColunas}" class="small-muted" style="padding-left:34px;">Nenhum lançamento em ${g.ano}.</td></tr>`}</tbody>`;
+  }).join('');
+}
+
 function renderCrudTable(tabela, colunasExtras){
   const def = TABLE_DEFS[tabela];
   const tabelaReal = def.tabelaReal || tabela;
@@ -332,6 +354,17 @@ function renderCrudTable(tabela, colunasExtras){
   }
   const linhas = def.filtravel ? linhasComFiltro(tabela, colunas, linhasBase) : linhasBase;
   const temFiltroAtivo = def.filtravel && Object.values(uiFiltros[tabela]||{}).some(v=>v);
+  const nColunas = colunas.length + (colunasExtras||[]).length + 1;
+  const renderLinha = r=>`
+        <tr class="${def.linhaClass ? def.linhaClass(r) : ''}" ${def.dblClickEdit ? `ondblclick="openModal('${tabela}','${r.id}')" style="cursor:pointer;"` : ''}>
+          ${colunas.map(c=>`<td class="${(c.alertaSeVazio && !r[c.key]) || (c.alertaSe && c.alertaSe(r)) ? 'cell-alert' : ''}">${formatCellValue(c, r[c.key], r)}</td>`).join('')}
+          ${(colunasExtras||[]).map(c=>`<td>${c.render(r)}</td>`).join('')}
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="openModal('${tabela}','${r.id}')">Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="excluirLinha('${tabela}','${r.id}')">Excluir</button>
+          </td>
+        </tr>
+      `;
   return `
   <div class="hint">${def.subtitulo||''}</div>
   <div style="margin-bottom:14px;display:flex;gap:8px;align-items:center;">
@@ -351,18 +384,9 @@ function renderCrudTable(tabela, colunasExtras){
         <th></th>
       </tr>` : ''}
     </thead>
-    <tbody>
-      ${linhas.length ? linhas.map(r=>`
-        <tr class="${def.linhaClass ? def.linhaClass(r) : ''}" ${def.dblClickEdit ? `ondblclick="openModal('${tabela}','${r.id}')" style="cursor:pointer;"` : ''}>
-          ${colunas.map(c=>`<td class="${(c.alertaSeVazio && !r[c.key]) || (c.alertaSe && c.alertaSe(r)) ? 'cell-alert' : ''}">${formatCellValue(c, r[c.key], r)}</td>`).join('')}
-          ${(colunasExtras||[]).map(c=>`<td>${c.render(r)}</td>`).join('')}
-          <td>
-            <button class="btn btn-ghost btn-sm" onclick="openModal('${tabela}','${r.id}')">Editar</button>
-            <button class="btn btn-danger btn-sm" onclick="excluirLinha('${tabela}','${r.id}')">Excluir</button>
-          </td>
-        </tr>
-      `).join('') : `<tr><td colspan="${colunas.length + (colunasExtras||[]).length + 1}" class="small-muted" style="text-align:center;padding:16px;">Nenhum resultado com os filtros aplicados.</td></tr>`}
-    </tbody>
+    ${!linhas.length ? `<tbody><tr><td colspan="${nColunas}" class="small-muted" style="text-align:center;padding:16px;">Nenhum resultado com os filtros aplicados.</td></tr></tbody>`
+      : def.anoDe ? renderCorpoPorAno(tabela, linhas, def.anoDe, nColunas, renderLinha)
+      : `<tbody>${linhas.map(renderLinha).join('')}</tbody>`}
   </table></div>`;
 }
 function formatCellValue(col, v, row){
@@ -406,7 +430,7 @@ const TABLE_DEFS = {
   },
   processos: {
     titulo:'Processo', subtitulo:'Cadastro de processos. Duplo clique na linha abre para editar. Linha em amarelo = sem Data de Embarque. Valor Câmbio fica vermelho quando vazio (processo em Fechar Câmbio) — exceto se Valor CH estiver marcado como SEM DUE. Status Recebimento fica vermelho enquanto não for "Recebido Total".',
-    primeiraColunaFixa: true, filtravel: true, dblClickEdit: true,
+    primeiraColunaFixa: true, filtravel: true, dblClickEdit: true, anoDe: r => anoDoProcesso(r),
     linhaClass: r => !r.dataEmbarque ? 'row-warn' : '',
     colunas:[
       {key:'numero', label:'Nº Processo', type:'text', obrigatorio:true},
@@ -441,7 +465,7 @@ const TABLE_DEFS = {
     ]
   },
   despesasNexus: {
-    titulo:'Despesa (NEXUS)', tabelaReal:'despesas', empresaFixa:'NEXUS', filtravel: true,
+    titulo:'Despesa (NEXUS)', tabelaReal:'despesas', empresaFixa:'NEXUS', filtravel: true, anoDe: r => anoDaDespesa(r),
     subtitulo:'Despesas pagas pela NEXUS (matriz nos EUA). Selecione o processo vinculado ou "ADMINISTRATIVO" para despesas sem processo. A Conta Bancária alimenta o Saldo Bancário do Dashboard.',
     colunas:[
       {key:'processoNumero', label:'Nº Processo / Administrativo', type:'processoSelect', placeholderAdm:true},
@@ -455,7 +479,7 @@ const TABLE_DEFS = {
     ]
   },
   despesasCH: {
-    titulo:'Despesa (CHALLENGE)', tabelaReal:'despesas', empresaFixa:'CHALLENGE', filtravel: true,
+    titulo:'Despesa (CHALLENGE)', tabelaReal:'despesas', empresaFixa:'CHALLENGE', filtravel: true, anoDe: r => anoDaDespesa(r),
     subtitulo:'Despesas pagas pela CHALLENGE (trading operacional no Brasil). Selecione o processo vinculado ou "ADMINISTRATIVO" para despesas sem processo. A Conta Bancária alimenta o Saldo Bancário do Dashboard.',
     colunas:[
       {key:'processoNumero', label:'Nº Processo / Administrativo', type:'processoSelect', placeholderAdm:true},
