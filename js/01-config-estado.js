@@ -37,6 +37,7 @@ let ui = {
   modulo: 'dashboard',
   empresaFiltro: 'TODAS',
   dashClienteFiltro: 'TODOS',
+  dashAno: new Date().getFullYear(), // ano mostrado no Dashboard, ou 'TODOS'
   dashStatusFiltro: 'TODOS',
   cobrancaCliente: 'TODOS',
   fluxoAno: new Date().getFullYear(),

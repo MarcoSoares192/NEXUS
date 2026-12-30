@@ -25,6 +25,7 @@ function anoDoProcesso(p){ return anoDoNumeroProcesso(p.numero) || anoDaData(p.d
 function anoDaDespesa(d){
   return anoDaData(d.dataPagamento) || anoDaData(d.dataVencimento) || anoDaData(d.data) || anoDoNumeroProcesso(d.processoNumero) || SEM_ANO;
 }
+function anoDaContaPagar(c){ return anoDaData(c.dataPagamento) || anoDaData(c.vencimento) || anoDoNumeroProcesso(c.processoNumero) || SEM_ANO; }
 // [{ano, linhas}] — 2026 e 2027 sempre aparecem; outros anos (e "Sem data") só quando há lançamento
 function agruparPorAno(linhas, anoDe){
   const grupos = new Map(ANOS_FIXOS.map(a=>[a, []]));
@@ -155,11 +156,15 @@ function calcFluxoCaixa(ano){
 }
 
 function calcResultadoConsolidado(ano){
+  // com ano informado, receita E custos são só daquele ano
+  const despesas = porEmpresa(state.despesas).filter(d=>!ano || anoDaDespesa(d)===ano);
+  const contasPagar = porEmpresa(state.contasPagar).filter(c=>!ano || anoDaContaPagar(c)===ano);
+  const despAdm = state.despAdm.filter(a=>!ano || anoDaData(a.data)===ano);
   const receitaBruta = porEmpresa(state.processos).reduce((s,p)=>{ const f=procValorFechCambioRS(p); const d=parseDate(p.dataFechCambio); return s + ((f!==null && (!ano || (d && d.getFullYear()===ano)))? f:0); },0);
-  const custosProcessos = -( porEmpresa(state.despesas).reduce((s,d)=>s+(Number(d.valorPago)||0),0) + porEmpresa(state.contasPagar).filter(c=>c.centroCusto==='PRODUTO').reduce((s,c)=>s+(Number(c.valor)||0),0) );
+  const custosProcessos = -( despesas.reduce((s,d)=>s+(Number(d.valorPago)||0),0) + contasPagar.filter(c=>c.centroCusto==='PRODUTO').reduce((s,c)=>s+(Number(c.valor)||0),0) );
   const lucroBruto = receitaBruta + custosProcessos;
   const margemBruta = receitaBruta? lucroBruto/receitaBruta : 0;
-  const despAdmTotal = -( state.despAdm.reduce((s,a)=>s+(Number(a.valor)||0),0) + porEmpresa(state.contasPagar).filter(c=>c.centroCusto==='DESPESA ADMINISTRATIVA').reduce((s,c)=>s+(Number(c.valor)||0),0) );
+  const despAdmTotal = -( despAdm.reduce((s,a)=>s+(Number(a.valor)||0),0) + contasPagar.filter(c=>c.centroCusto==='DESPESA ADMINISTRATIVA').reduce((s,c)=>s+(Number(c.valor)||0),0) );
   const lucroLiquido = lucroBruto + despAdmTotal;
   const margemLiquida = receitaBruta? lucroLiquido/receitaBruta : 0;
   return { receitaBruta, custosProcessos, lucroBruto, margemBruta, despAdmTotal, lucroLiquido, margemLiquida };
